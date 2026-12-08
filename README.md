@@ -18,6 +18,17 @@ Fork of ["Payback Manual Activate Coupons"](https://greasyfork.org/scripts/55176
 - The button shows the progress (`⏳ 73/163`); clicking it again stops.
 - The delay can be changed via `CLICK_DELAY_MIN` / `CLICK_DELAY_MAX` at the top of the script.
 
+### Auto mode
+
+The **🔁** button next to the flags switches auto mode on and off (default: off, the setting is remembered).
+
+- With auto mode on, activation starts by itself after every page load, as soon as the coupons have loaded.
+- The page reloads itself at a random interval of 3–6 hours to pick up new coupons.
+  The button shows the time of the next reload.
+- This only works while a tab with the coupon page stays open and you are logged in.
+  If Payback logs you out, the automation stops until you log in again.
+- The interval can be changed via `AUTO_RELOAD_MIN` / `AUTO_RELOAD_MAX` at the top of the script.
+
 > **Note:** Payback's exact limits are unknown. The 10–250 ms delay is a guess: activating
 > about 150 coupons at once worked, while more than 160 at once triggered a temporary block.
 > If you get blocked, increase the delay.
@@ -49,6 +60,17 @@ Fork von [„Payback Manual Activate Coupons“](https://greasyfork.org/scripts/
 - Klickt sie nacheinander mit 10–250 ms zufälliger Verzögerung an (≈ 20 s für 150 Gutscheine).
 - Der Knopf zeigt den Fortschritt (`⏳ 73/163`); ein erneuter Klick stoppt.
 - Die Verzögerung lässt sich über `CLICK_DELAY_MIN` / `CLICK_DELAY_MAX` oben im Skript ändern.
+
+### Auto-Modus
+
+Der Knopf **🔁** neben den Flaggen schaltet den Auto-Modus ein und aus (Standard: aus, die Einstellung bleibt gespeichert).
+
+- Im Auto-Modus startet die Aktivierung nach jedem Laden der Seite von selbst, sobald die Gutscheine geladen sind.
+- Die Seite lädt sich in einem zufälligen Abstand von 3–6 Stunden neu, um neue Gutscheine zu finden.
+  Der Knopf zeigt die Uhrzeit des nächsten Reloads.
+- Das funktioniert nur, solange ein Tab mit der Coupon-Seite offen bleibt und du eingeloggt bist.
+  Loggt Payback dich aus, steht die Automatik, bis du dich wieder einloggst.
+- Der Abstand lässt sich über `AUTO_RELOAD_MIN` / `AUTO_RELOAD_MAX` oben im Skript ändern.
 
 > **Hinweis:** Die genauen Limits von Payback sind nicht bekannt. Die 10–250 ms sind ein Erfahrungswert:
 > Rund 150 Gutscheine auf einmal zu aktivieren hat funktioniert, bei über 160 auf einmal kam eine
