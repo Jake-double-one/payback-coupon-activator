@@ -4,7 +4,7 @@
 // @name:ru         Payback активатор купонов
 // @name:de         Payback Gutschein-Aktivierer
 // @namespace       https://github.com/jake-double-one/payback-coupon-activator
-// @version         3.0.0
+// @version         3.1.0
 // @description:ru  Кнопка на странице для активации всех купонов по одному с задержкой
 // @description:de  Schaltfläche zur Aktivierung aller Gutscheine nacheinander mit Verzögerung
 // @description:en  Button on the page for activating all coupons one by one with a delay
@@ -28,6 +28,8 @@ Changes in this fork:
 - Coupons are activated one by one with a short random delay between clicks
   instead of all at once, so Payback does not soft-block the account.
 - The button shows live progress and can be clicked again to stop.
+- Optional auto mode (🔁): activates coupons on page load and reloads the
+  page at a random interval to pick up new coupons.
 */
 
 (function () {
@@ -37,6 +39,11 @@ Changes in this fork:
 
     const CLICK_DELAY_MIN = 10;  // ms between single clicks (min)
     const CLICK_DELAY_MAX = 250; // ms between single clicks (max)
+
+    // Auto mode: the page is reloaded at a random interval within this range.
+    const AUTO_RELOAD_MIN = 3 * 60 * 60 * 1000; // ms
+    const AUTO_RELOAD_MAX = 6 * 60 * 60 * 1000; // ms
+    const AUTO_START_TIMEOUT = 30000; // ms to wait for the coupons to show up after page load
 
     // ---------- Texts ----------
 
@@ -53,6 +60,9 @@ Changes in this fork:
             activated: (i) => `✅ Activated coupon #${i}`,
             progress: (c, t) => `⏳ ${c}/${t} – click to stop`,
             switchLabel: '🌐 Language:',
+            autoOn: (t) => `🔁 Auto on – next reload at ${t}`,
+            autoOff: '⏸ Auto off',
+            autoTitle: 'Auto mode: activate on page load and reload every 3–6 hours',
         },
         de: {
             btn: '▶ Gutscheine aktivieren',
@@ -64,6 +74,9 @@ Changes in this fork:
             activated: (i) => `✅ Gutschein #${i} aktiviert`,
             progress: (c, t) => `⏳ ${c}/${t} – Klick zum Stoppen`,
             switchLabel: '🌐 Sprache:',
+            autoOn: (t) => `🔁 Auto an – nächster Reload um ${t}`,
+            autoOff: '⏸ Auto aus',
+            autoTitle: 'Auto-Modus: beim Laden aktivieren und alle 3–6 Stunden neu laden',
         },
         ru: {
             btn: '▶ Активировать купоны',
@@ -75,6 +88,9 @@ Changes in this fork:
             activated: (i) => `✅ Активирован купон #${i}`,
             progress: (c, t) => `⏳ ${c}/${t} – нажмите для остановки`,
             switchLabel: '🌐 Язык:',
+            autoOn: (t) => `🔁 Авто вкл. – следующая перезагрузка в ${t}`,
+            autoOff: '⏸ Авто выкл.',
+            autoTitle: 'Авторежим: активация при загрузке и перезагрузка каждые 3–6 часов',
         }
     };
 
@@ -113,12 +129,17 @@ Changes in this fork:
             .filter((btn) => btn.isConnected && !clickedButtons.has(btn));
     }
 
-    async function activateCoupons() {
+    function onActivateClick() {
         if (running) {
             stopRequested = true;
             setButtonText(T.stop);
             return;
         }
+        activateCoupons();
+    }
+
+    async function activateCoupons() {
+        if (running) return;
 
         const total = findPendingButtons().length;
         if (total === 0) {
@@ -152,6 +173,59 @@ Changes in this fork:
         running = false;
         stopRequested = false;
         updateButtonText();
+    }
+
+    // ---------- Auto mode ----------
+
+    let auto = localStorage.getItem('pb_auto') === '1';
+    let reloadAt = 0;
+    let reloadTimer = null;
+
+    // Payback loads the coupons after the page itself, so wait until the
+    // number of pending coupons stops changing.
+    async function waitForCoupons() {
+        const end = Date.now() + AUTO_START_TIMEOUT;
+        let last = -1;
+        while (auto && Date.now() < end) {
+            const count = findPendingButtons().length;
+            if (count > 0 && count === last) return;
+            last = count;
+            await sleep(1000);
+        }
+    }
+
+    function scheduleReload() {
+        clearInterval(reloadTimer);
+        reloadAt = Date.now() + AUTO_RELOAD_MIN + Math.random() * (AUTO_RELOAD_MAX - AUTO_RELOAD_MIN);
+        // Compare against the clock instead of one long timeout, so a
+        // throttled background tab or a sleeping computer does not shift it.
+        reloadTimer = setInterval(() => {
+            if (auto && !running && Date.now() >= reloadAt) location.reload();
+        }, 30000);
+        updateAutoButton();
+    }
+
+    async function startAuto() {
+        scheduleReload();
+        await waitForCoupons();
+        if (auto) await activateCoupons();
+    }
+
+    function toggleAuto() {
+        auto = !auto;
+        localStorage.setItem('pb_auto', auto ? '1' : '0');
+        if (auto) {
+            startAuto();
+            showMessage(T.autoOn(reloadTime()), 3000);
+        } else {
+            clearInterval(reloadTimer);
+            updateAutoButton();
+            showMessage(T.autoOff);
+        }
+    }
+
+    function reloadTime() {
+        return new Date(reloadAt).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
     }
 
     // ---------- UI ----------
@@ -200,16 +274,25 @@ Changes in this fork:
             zIndex: 9999,
             boxShadow: '0 2px 8px rgba(0,0,0,0.3)',
         });
-        btn.addEventListener('click', activateCoupons);
+        btn.addEventListener('click', onActivateClick);
         document.body.appendChild(btn);
     }
 
     function updateButtonText() {
         if (!running) setButtonText(T.btn);
         label.textContent = T.switchLabel;
+        updateAutoButton();
+    }
+
+    function updateAutoButton() {
+        if (!autoBtn) return;
+        autoBtn.textContent = auto ? `🔁 ${reloadTime()}` : '🔁';
+        autoBtn.title = auto ? T.autoOn(reloadTime()) : T.autoTitle;
+        autoBtn.style.opacity = auto ? '1' : '0.4';
     }
 
     let label;
+    let autoBtn;
 
     function addLanguageSwitcher() {
         const container = document.createElement('div');
@@ -251,9 +334,16 @@ Changes in this fork:
             makeBtn('🇷🇺', 'RU', () => setLanguage('ru'))
         );
 
+        autoBtn = makeBtn('🔁', '', toggleAuto);
+        autoBtn.id = 'pb-auto-btn';
+        autoBtn.style.fontSize = '14px';
+        container.append(autoBtn);
+        updateAutoButton();
+
         document.body.appendChild(container);
     }
 
     addControlButton();
     addLanguageSwitcher();
+    if (auto) startAuto();
 })();
